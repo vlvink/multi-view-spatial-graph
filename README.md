@@ -20,7 +20,9 @@ Spatial relation prediction from sparse RGB observations.
 
 ## Usage
 
-<!-- Add preprocessing, training, inference, and evaluation commands. -->
+The [RGB perception guide](docs/cv_pipeline.md) covers running frozen SAM 3
+and Depth Anything 3 on a photo folder or a 3RScan capture, exporting
+per-instance point clouds and rendering animated walkthroughs.
 
 ## Experiments and Results
 
