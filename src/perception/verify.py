@@ -1,13 +1,26 @@
 """Audit RGB alignment and reconstruct exported voxel-center clouds."""
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
-from src.taglist.run import file_sha256, read_json
+
+def _file_sha256(path: Path) -> str:
+    """Calculate an artifact digest for comparison with the scene manifest."""
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        while chunk := source.read(1024**2):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _read_json(path: Path) -> dict | list:
+    """Read an object or array from a scene artifact."""
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def _check(condition: bool, message: str) -> None:
@@ -78,16 +91,16 @@ def _verify_inputs(
             _check(rgb.mode == "RGB" and list(rgb.size) == frame["size"],
                    f"Invalid RGB mode or size {root / name}")
             rgb.load()
-        digests[name] = file_sha256(root / name)
+        digests[name] = _file_sha256(root / name)
         rgb_hashes.append(digests[name])
         files.extend((name, f"fixed/masks/{view:03}.npz"))
 
-    sam = read_json(root / "fixed/masks/manifest.json")["settings"]
-    da3 = read_json(root / "geometry/manifest.json")["settings"]
+    sam = _read_json(root / "fixed/masks/manifest.json")["settings"]
+    da3 = _read_json(root / "geometry/manifest.json")["settings"]
     _check(sam["frames"] == da3["rgb_sha"] == rgb_hashes,
            "Model receipts do not refer to these RGB images in this order")
     for name in files:
-        actual = digests[name] if name in digests else file_sha256(root / name)
+        actual = digests.get(name) or _file_sha256(root / name)
         _check(manifest["artifact_sha256"].get(name) == actual,
                f"Artifact digest differs: {name}")
 
@@ -231,10 +244,10 @@ def _verify_clouds(
 def verify_scene(root: Path, *, visuals: bool = False) -> dict:
     """Verify cloud points and observation assignments against saved inputs."""
     root = Path(root)
-    manifest = read_json(root / "manifest.json")
-    frames = read_json(root / "frames/frames.json")
-    detections = read_json(root / "fixed/masks/detections.json")
-    metadata = read_json(root / "nodes.json")
+    manifest = _read_json(root / "manifest.json")
+    frames = _read_json(root / "frames/frames.json")
+    detections = _read_json(root / "fixed/masks/detections.json")
+    metadata = _read_json(root / "nodes.json")
     _verify_inputs(root, manifest, frames, detections, metadata["order"])
     geometry = _read_geometry(root, len(frames))
     median_depth = float(np.median(geometry["depth"][geometry["valid"]]))

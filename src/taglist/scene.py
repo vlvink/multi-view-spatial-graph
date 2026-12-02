@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from io import BytesIO
+import json
 from pathlib import Path
 import re
 from zipfile import ZipFile
@@ -352,6 +353,6 @@ def ground_truth(
                 folder / frame["image"], label, out / frame["image"]
             )
     np.savez_compressed(out / "labels.npz", labels=labels)
-    write_json(out / "checks.json", checks)
+    (out / "checks.json").write_text(json.dumps(checks, indent=2))
     if np.median([r["depth_median_absolute_error_m"] for r in checks]) > .20:
         raise ValueError(f"GT pose/depth sanity check failed: {checks}")

@@ -1,7 +1,10 @@
 """Regression tests for A0 replay and its object clouds."""
 
+import json
 import os
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -147,6 +150,16 @@ class PerceptionTest(unittest.TestCase):
             read_json(result / "manifest.json")["upstream"],
             "cached predictions",
         )
+
+    def test_standalone_verifier_reads_a_published_scene(self) -> None:
+        result = pipeline.run_scene(self.config)
+        verifier = Path(pipeline.__file__).with_name("verify.py")
+        report = subprocess.check_output(
+            [sys.executable, "-I", str(verifier), str(result)],
+            cwd=self.root,
+            text=True,
+        )
+        self.assertEqual(json.loads(report)[0]["tracks"], 3)
 
     def test_stale_rgb_aborts_before_publishing_scene(self) -> None:
         Image.new("RGB", (4, 4)).save(self.cache / "frames/001.png")
