@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MVSG · Scene graph</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:32px 4vw;max-width:1450px;background:#f5f6f7;color:#152239;font:15px/1.5 system-ui,sans-serif}
+header,nav,.legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:24px}
+h1{font-size:clamp(21px,3vw,32px);line-height:1.2;margin:6px 0;letter-spacing:-.03em}
+small{font:600 12px ui-monospace,monospace;letter-spacing:.1em;color:#08776c}
+main{display:grid;grid-template-columns:1.1fr 1fr;gap:2.5vw}
+figure{margin:0;min-width:0}
+canvas{width:100%;display:block;border-radius:12px}
+legend,label,figcaption,#info{font-size:13px;color:#526174}
+figcaption{margin:8px 0 15px}
+button,select{font:inherit;color:inherit;cursor:pointer;background:white;border:1px solid #d6dce4;padding:8px;border-radius:7px;max-width:100%}
+button[aria-pressed=true]{border-color:#08776c;box-shadow:0 0 0 2px #08776c inset}
+nav button{font-size:13px;padding:5px 12px}
+.terms{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label select{display:block;width:100%;margin:4px 0 12px;font-size:15px}
+.legend{margin-top:14px;font-weight:600;justify-content:space-between}
+#edges{max-height:68vh;overflow:auto;padding-right:5px}
+.edge{display:grid;width:100%;align-items:center;grid-template-columns:1fr 1.15fr 1fr;gap:5px;font-size:14px;margin:0 0 7px}
+.edge:hover{background:#edf5f4}
+.predicate{color:#405068;font-size:13px}
+.predicate:after{content:"";display:block;height:8px;background:#9ba9b9;clip-path:polygon(0 40%,94% 40%,94% 0,100% 50%,94% 100%,94% 60%,0 60%)}
+.src{color:#a2450d}.dst{color:#1454af}
+#details{padding:10px 0;color:#46566b;font-variant-numeric:tabular-nums}
+#warning{color:#9e3b24;font-weight:bold}
+@media(max-width:850px){main{grid-template-columns:1fr}#edges{max-height:50vh}.edge{font-size:13px}body{padding:18px}}
+</style>
+<header><div><small>MULTI-VIEW SPATIAL GRAPH</small><h1 id="title"></h1></div><div id="info"></div></header>
+<p id="warning"></p>
+<main>
+<figure>
+<canvas id="photo" aria-label="RGB frame with detection bounds"></canvas>
+<figcaption id="caption"></figcaption><nav aria-label="Views" id="views"></nav>
+<div class="legend"><span class="src" id="source"></span><span class="dst" id="target"></span></div>
+<div id="details"></div>
+</figure>
+<section>
+<div class="terms">
+<label>Track<select id="track"><option value="">All tracks</option></select></label>
+<label>Relation<select id="relation"><option value="">All predicates</option></select></label>
+</div>
+<div id="edges"></div>
+</section>
+</main>
+<script type="application/json" id="data">__SCENE_JSON__</script>
+<script>
+const $ = id => document.getElementById(id);
+const data = JSON.parse($("data").textContent);
+const nodes = new Map(data.nodes.map(n => [n.id,n]));
+const label = id => nodes.get(id).label+" #"+id;
+const decimal = x => x.toFixed(4);
+const images = data.frames.map(f => {const im=new Image(); im.src="data:image/png;base64,"+f.png; return im});
+const rows = data.edges.flatMap(e => e.relations.map(r => [e,r]));
+rows.sort(([a,r],[b,s]) => b.scores[s]-a.scores[r]);
+$("title").textContent=data.scene;
+$("info").textContent=[data.model, nodes.size+" tracks", data.edges.length+" positive pairs", rows.length+" labels"].join("  ·  ");
+$("warning").textContent=data.warning || "";
+for(const id of nodes.keys()) $("track").add(new Option(label(id),id));
+for(const r of Object.keys(data.thresholds)) $("relation").add(new Option(r,r));
+let selected=[], view=0, active;
+const observation=(id,i) => nodes.get(id).observations.find(o => o.view===i);
+function show(i){
+  view=i;
+  const frame=data.frames[i], canvas=$("photo"), ctx=canvas.getContext("2d");
+  [canvas.width,canvas.height]=frame.size;
+  $("caption").textContent=frame.name+"  ·  Boxes show observed mask bounds in this view.";
+  Array.from($("views").children).forEach((b,j)=>b.setAttribute("aria-pressed",i===j));
+  if(!images[i].complete){images[i].onload=()=>{if(view===i)show(i)};return}
+  ctx.drawImage(images[i],0,0);
+  ["source","target"].forEach((role,j)=>{
+    const id=selected[j];
+    $(role).textContent="";
+    if(id===undefined)return;
+    const obs=observation(id,i), box=obs && frame.boxes[obs.index];
+    $(role).textContent=(j?"Target · ":"Source · ")+label(id)+(box?"":" (out of view)");
+    if(!box)return;
+    const [x,y,x2,y2]=box;
+    ctx.strokeStyle=j?"#4ba3ff":"#ff8b3c";ctx.lineWidth=3;
+    ctx.strokeRect(x,y,x2-x,y2-y);
+    ctx.fillStyle=ctx.strokeStyle;ctx.fillRect(x,y,36,19);
+    ctx.font="bold 13px sans-serif";ctx.fillStyle="#101b29";ctx.fillText("#"+id,x+3,y+14);
+  });
+}
+data.frames.forEach((f,i)=>{
+  const b=document.createElement("button");b.textContent="View "+(i+1);
+  b.onclick=()=>show(i);$("views").append(b);
+});
+function focusTracks(ids){
+  selected=ids;
+  const scores=images.map((_,i)=>ids.filter(id=>observation(id,i)).length);
+  show(scores.indexOf(Math.max(...scores)));
+}
+function filter(){
+  const track=$("track").value, pred=$("relation").value, list=$("edges");
+  list.replaceChildren();active=null;
+  for(const [e,r] of rows){
+    if(pred && pred!==r)continue;
+    if(track && ![e.source,e.target].includes(Number(track)))continue;
+    const b=document.createElement("button"); b.className="edge";
+    [label(e.source),r,label(e.target)].forEach((part,i)=>{
+      const span=document.createElement("span"); span.className=["src","predicate","dst"][i];
+      span.textContent=part;b.append(span);
+    });
+    b.onclick=()=>{
+      if(active)active.setAttribute("aria-pressed",false);
+      b.setAttribute("aria-pressed",true);active=b;
+      $("details").textContent=r+"  ·  score "+decimal(e.scores[r])+"  ·  threshold "+decimal(data.thresholds[r]);
+      focusTracks([e.source,e.target]);
+    };
+    list.append(b);
+  }
+  if(list.firstChild)list.firstChild.click();
+  else{
+    list.textContent="No predicted relations for this selection.";
+    $("details").textContent="";focusTracks(track?[Number(track)]:[]);
+  }
+  list.scrollTop=0;
+}
+$("track").onchange=filter;$("relation").onchange=filter;filter();
+</script>
+</html>

@@ -1,0 +1,82 @@
+defaults:
+  - _self_
+  - override hydra/job_logging: disabled
+  - override hydra/hydra_logging: disabled
+
+device: cuda:0
+checkpoint: cache/models/gnn/mvsg-e1.pt
+output_dir: outputs/predictions/${now:%Y%m%d-%H%M%S}
+runtime_cache: cache/gnn-runtime
+protocol: defense-v1
+seed: 42
+
+# Deployment cutoffs from the selected E1 release, in the model's label order.
+model:
+  run: e1-rsn-42-01
+  epoch: 39
+  checkpoint_sha256: 912c7ddae82b837c6f903491df840d746fec61b988bfaa7876fbecd56f096e43
+  lock_sha256: b69c1de25d8ab287f9c4690b8c69d7e0cd2f87a5ad03e66589b42eb17c31d877
+  thresholds:
+    standing on: 0.97
+    lying on: 0.99
+    hanging on: 0.99
+    attached to: 0.99
+    supported by: 0.95
+    close by: 0.99
+    higher than: 0.92
+    lower than: 0.99
+
+rgb:
+  settings_sha256: e5fe840a603a009ddf20925394b47e83f4f2842210e7ee6d6a97a0dfc7617d22
+  models_sha256: feef64deac08cd4f98162fa2a5d33b726c9f007d0369dfe32a175d643a1c43dd
+
+cv:
+  input_path: data/showroom
+  scene_id: null
+  da3_python: .venv/bin/python
+  sam_python: cache/envs/taglist-sam/bin/python
+  device: ${device}
+  da3: cache/models/DA3-GIANT-1.1
+  sam: cache/models/sam3-transformers
+  seed: 0
+  resolution: 504
+  fixed_tags: [wall, floor, ceiling, door, window, curtain, blind, cabinet, shelf,
+               bookcase, drawer, desk, table, counter, chair, armchair, sofa,
+               bench, stool, bed, pillow, blanket, rug, mirror, picture, poster,
+               lamp, light switch, outlet, radiator, television, monitor, laptop,
+               keyboard, refrigerator, stove, microwave, sink, dishwasher,
+               washing machine, toilet, bathtub, shower curtain, towel,
+               trash can, basket, box, bag, book, bottle, cup, plate, bowl,
+               vase, plant, clock, clothes, shoe, coat rack]
+  sam_score: 0.50
+  mask_threshold: 0.50
+  mask_min_pixels: 32
+  mask_nms_iou: 0.80
+  depth_conf_percentile: 10
+  voxel_depth_fraction: 0.02
+  association_overlap: 0.25
+
+dino:
+  repo: cache/models/gnn/dinov2-7764ea0f912e53c92e82eb78a2a1631e92725fc8
+  weights: cache/models/gnn/dinov2_vitl14_reg4_pretrain.pth
+  sha256: 36e4deffbaef061a2576705b0c36f93621e2ae20bf6274694821b0b492551b51
+  batch: 16
+
+metric:
+  directory: cache/models/gnn/metric
+  revision: 4010e39f3634a45bc60553321fb49fb760bd594e
+  sha256: bbea5b0b3ee389849cffa7ddae89de064a90abd2b055fc5aa99aac68db324776
+  min_ratios: 256
+  max_dispersion: 0.25
+  min_pixels: 96
+  plane_tolerance_m: 0.05
+  min_fraction: 0.50
+  max_up_angle: 50
+  max_ceiling_angle: 20
+
+hydra:
+  run:
+    dir: .
+  output_subdir: null
+  job:
+    chdir: false

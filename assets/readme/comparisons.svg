@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 410" font-family="Arial, Helvetica, sans-serif">
+<title>Change in end-to-end test macro-F1</title>
+<rect width="100%" height="100%" fill="#f3f7f9" rx="14"/>
+<text x="32" y="42" text-anchor="start" font-size="23" font-weight="700" fill="#183449">Change in end-to-end test macro-F1</text>
+<text x="32" y="73" text-anchor="start" font-size="17" font-weight="500" fill="#486476">Paired 95% intervals across 39 rooms · 2,000 bootstrap draws</text>
+<text x="1028" y="73" text-anchor="end" font-size="17" font-weight="500" fill="#486476">Mean change</text>
+<path d="M310.0 92V326" stroke="#d7e3e8" stroke-width="1.5"/>
+<text x="310.0" y="352" text-anchor="middle" font-size="16" font-weight="500" fill="#183449">-0.01</text>
+<path d="M385.0 92V326" stroke="#627b89" stroke-width="1.5"/>
+<text x="385.0" y="352" text-anchor="middle" font-size="16" font-weight="500" fill="#183449">0.00</text>
+<path d="M460.0 92V326" stroke="#c88329" stroke-width="1.5"/>
+<text x="460.0" y="352" text-anchor="middle" font-size="16" font-weight="500" fill="#183449">0.01</text>
+<path d="M535.0 92V326" stroke="#d7e3e8" stroke-width="1.5"/>
+<text x="535.0" y="352" text-anchor="middle" font-size="16" font-weight="500" fill="#183449">0.02</text>
+<path d="M610.0 92V326" stroke="#d7e3e8" stroke-width="1.5"/>
+<text x="610.0" y="352" text-anchor="middle" font-size="16" font-weight="500" fill="#183449">0.03</text>
+<path d="M685.0 92V326" stroke="#d7e3e8" stroke-width="1.5"/>
+<text x="685.0" y="352" text-anchor="middle" font-size="16" font-weight="500" fill="#183449">0.04</text>
+<path d="M760.0 92V326" stroke="#d7e3e8" stroke-width="1.5"/>
+<text x="760.0" y="352" text-anchor="middle" font-size="16" font-weight="500" fill="#183449">0.05</text>
+<path d="M835.0 92V326" stroke="#d7e3e8" stroke-width="1.5"/>
+<text x="835.0" y="352" text-anchor="middle" font-size="16" font-weight="500" fill="#183449">0.06</text>
+<text x="32" y="122" text-anchor="start" font-size="19" font-weight="600" fill="#183449">E1 − RULES</text>
+<path d="M657.881 116H846.838 M657.881 110v12 M846.838 110v12" stroke="#00766c" stroke-width="3"/>
+<circle cx="764.881" cy="116" r="6.5" fill="#00766c"/>
+<text x="1028" y="122" text-anchor="end" font-size="19" font-weight="700" fill="#00766c">+0.0507</text>
+<text x="32" y="168" text-anchor="start" font-size="19" font-weight="600" fill="#183449">E2-4 − MLP-4</text>
+<path d="M388.622 162H446.862 M388.622 156v12 M446.862 156v12" stroke="#42688f" stroke-width="3"/>
+<circle cx="420.1" cy="162" r="6.5" fill="#42688f"/>
+<text x="1028" y="168" text-anchor="end" font-size="19" font-weight="700" fill="#42688f">+0.0047</text>
+<text x="32" y="214" text-anchor="start" font-size="19" font-weight="600" fill="#183449">E3 − E2-4</text>
+<path d="M384.934 208H429.18 M384.934 202v12 M429.18 202v12" stroke="#42688f" stroke-width="3"/>
+<circle cx="407.293" cy="208" r="6.5" fill="#42688f"/>
+<text x="1028" y="214" text-anchor="end" font-size="19" font-weight="700" fill="#42688f">+0.0030</text>
+<text x="32" y="260" text-anchor="start" font-size="19" font-weight="600" fill="#183449">E3 − E2</text>
+<path d="M370.884 254H435.609 M370.884 248v12 M435.609 248v12" stroke="#42688f" stroke-width="3"/>
+<circle cx="402.373" cy="254" r="6.5" fill="#42688f"/>
+<text x="1028" y="260" text-anchor="end" font-size="19" font-weight="700" fill="#42688f">+0.0023</text>
+<text x="32" y="306" text-anchor="start" font-size="19" font-weight="600" fill="#183449">E4 − E3</text>
+<path d="M361.878 300H409.0 M361.878 294v12 M409.0 294v12" stroke="#42688f" stroke-width="3"/>
+<circle cx="386.936" cy="300" r="6.5" fill="#42688f"/>
+<text x="1028" y="306" text-anchor="end" font-size="19" font-weight="700" fill="#42688f">+0.0003</text>
+<text x="458" y="384" text-anchor="middle" font-size="16" font-weight="500" fill="#965d19">Practical margin</text>
+</svg>

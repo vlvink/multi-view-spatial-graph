@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="340" viewBox="0 0 1060 340" font-family="Arial, Helvetica, sans-serif">
+<title>Six selected directed predictions for the 3RScan showroom</title>
+<rect width="100%" height="100%" fill="#f3f7f9" rx="14"/>
+<text x="27" y="40" text-anchor="start" font-size="22" font-weight="700" fill="#183449">Six predictions from the scene graph</text>
+<text x="1033" y="40" text-anchor="end" font-size="15" font-weight="700" fill="#08766d">E1   /   SEED 42</text>
+<line x1="221" y1="109" x2="417.0" y2="109.0" stroke="#567080" stroke-width="2.4"/>
+<polygon points="430,109 417.0,103.5 417.0,114.5" fill="#567080"/>
+<rect x="257" y="84" width="140" height="50" fill="#f3f7f9"/>
+<text x="327" y="106" text-anchor="middle" font-size="18" font-weight="700" fill="#183449">lying on</text>
+<text x="327" y="127" text-anchor="middle" font-size="16" font-weight="500" fill="#08766d">0.9998</text>
+<line x1="625" y1="109" x2="821.0" y2="109.0" stroke="#567080" stroke-width="2.4"/>
+<polygon points="834,109 821.0,103.5 821.0,114.5" fill="#567080"/>
+<rect x="661" y="84" width="140" height="50" fill="#f3f7f9"/>
+<text x="731" y="106" text-anchor="middle" font-size="18" font-weight="700" fill="#183449">close by</text>
+<text x="731" y="127" text-anchor="middle" font-size="16" font-weight="500" fill="#08766d">0.9981</text>
+<line x1="221" y1="275" x2="417.0" y2="275.0" stroke="#567080" stroke-width="2.4"/>
+<polygon points="430,275 417.0,269.5 417.0,280.5" fill="#567080"/>
+<rect x="257" y="250" width="140" height="50" fill="#f3f7f9"/>
+<text x="327" y="272" text-anchor="middle" font-size="18" font-weight="700" fill="#183449">supported by</text>
+<text x="327" y="293" text-anchor="middle" font-size="16" font-weight="500" fill="#08766d">0.9738</text>
+<line x1="625" y1="275" x2="821.0" y2="275.0" stroke="#567080" stroke-width="2.4"/>
+<polygon points="834,275 821.0,269.5 821.0,280.5" fill="#567080"/>
+<rect x="661" y="250" width="140" height="50" fill="#f3f7f9"/>
+<text x="731" y="272" text-anchor="middle" font-size="18" font-weight="700" fill="#183449">standing on</text>
+<text x="731" y="293" text-anchor="middle" font-size="16" font-weight="500" fill="#08766d">0.9959</text>
+<line x1="553" y1="139" x2="831.9" y2="247.3" stroke="#567080" stroke-width="2.4"/>
+<polygon points="844,252 833.9,242.2 829.9,252.4" fill="#567080"/>
+<rect x="625" y="168" width="140" height="50" fill="#f3f7f9"/>
+<text x="695" y="190" text-anchor="middle" font-size="18" font-weight="700" fill="#183449">standing on</text>
+<text x="695" y="211" text-anchor="middle" font-size="16" font-weight="500" fill="#08766d">0.9977</text>
+<line x1="934" y1="139" x2="934.0" y2="228.0" stroke="#567080" stroke-width="2.4"/>
+<polygon points="934,241 939.5,228.0 928.5,228.0" fill="#567080"/>
+<rect x="864" y="168" width="140" height="50" fill="#f3f7f9"/>
+<text x="934" y="190" text-anchor="middle" font-size="18" font-weight="700" fill="#183449">standing on</text>
+<text x="934" y="211" text-anchor="middle" font-size="16" font-weight="500" fill="#08766d">0.9969</text>
+<rect x="31" y="79" width="190" height="60" rx="30" fill="#067b77"/>
+<text x="126" y="116" text-anchor="middle" font-size="20" font-weight="700" fill="white">pillow  #0</text>
+<rect x="435" y="79" width="190" height="60" rx="30" fill="#d4491d"/>
+<text x="530" y="116" text-anchor="middle" font-size="20" font-weight="700" fill="white">sofa  #3</text>
+<rect x="839" y="79" width="190" height="60" rx="30" fill="#93600b"/>
+<text x="934" y="116" text-anchor="middle" font-size="20" font-weight="700" fill="white">couch table  #12</text>
+<rect x="31" y="245" width="190" height="60" rx="30" fill="#7343a0"/>
+<text x="126" y="282" text-anchor="middle" font-size="20" font-weight="700" fill="white">laptop  #33</text>
+<rect x="435" y="245" width="190" height="60" rx="30" fill="#274859"/>
+<text x="530" y="282" text-anchor="middle" font-size="20" font-weight="700" fill="white">table  #45</text>
+<rect x="839" y="245" width="190" height="60" rx="30" fill="#375d8c"/>
+<text x="934" y="282" text-anchor="middle" font-size="20" font-weight="700" fill="white">floor  #2</text>
+</svg>

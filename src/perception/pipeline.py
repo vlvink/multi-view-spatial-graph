@@ -1,18 +1,15 @@
 """Frozen RGB perception for per-instance point clouds in a static scene."""
 
 import json
-import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
 
 import numpy as np
-from PIL import Image
 
-from src.taglist import models, scene
-from src.taglist.run import artifact, file_sha256, read_json, write_json
+from src.artifacts import artifact, file_sha256, read_json, write_json
+from src.perception import association, depth, segmentation
 
 _ROOT = Path(__file__).resolve().parents[2]
 _CUTOFFS = ("sam_score", "mask_threshold", "mask_min_pixels", "mask_nms_iou")
@@ -38,8 +35,6 @@ def _checkpoint_hashes(folder: str | Path) -> dict[str, str]:
 def _exclude_mask_padding(folder: Path, frames: list[dict]) -> None:
     """Remove detections in the letterboxed margins of a photo."""
     for view, frame in enumerate(frames):
-        if "content" not in frame:
-            continue
         path = folder / f"{view:03}.npz"
         width, _ = frame["size"]
         with np.load(path, allow_pickle=False) as data:
@@ -62,66 +57,43 @@ def _run_model_stage(stage: str, config: dict, directory: Path) -> None:
             seed=config["seed"], resolution=config["resolution"],
             exclude_padding=True,
             depth_conf_percentile=config["depth_conf_percentile"],
-            source=file_sha256(Path(scene.__file__)),
+            source=file_sha256(Path(depth.__file__)),
         )
         with artifact(directory / "geometry", settings) as output:
-            if output is not None:
-                scene.geometry(
-                    config, frames, frame_dir, output, exclude_padding=True
-                )
+            depth.geometry(config, frames, frame_dir, output)
+            _record_peak(output, config)
         return
 
     if stage != "masks":
         raise ValueError(f"Unknown perception stage {stage}")
-    tags = models.normalize(config["fixed_tags"])
+    tags = segmentation.normalize(config["fixed_tags"])
     settings = dict(
         frames=hashes, sam_files=_checkpoint_hashes(config["sam"]),
         tags=tags, cutoffs=[config[key] for key in _CUTOFFS],
-        seed=config["seed"], source=file_sha256(Path(models.__file__)),
+        seed=config["seed"], source=file_sha256(Path(segmentation.__file__)),
     )
     with artifact(directory / "fixed/masks", settings) as output:
-        if output is not None:
-            prompts = [dict(frame=frame["key"], tags=tags) for frame in frames]
-            models.segment(config, frames, frame_dir, prompts, output)
-            _exclude_mask_padding(output, frames)
+        segmentation.segment(config, frames, frame_dir, tags, output)
+        _exclude_mask_padding(output, frames)
+        _record_peak(output, config)
 
 
-def _prepare_inputs(
-    config: dict, source: Path, directory: Path
-) -> tuple[Path | None, dict]:
-    """Prepare RGB frames and record their source."""
+def _record_peak(output: Path, config: dict) -> None:
+    if config.get("record_memory") and config["device"].startswith("cuda"):
+        import torch
+        peak = torch.cuda.max_memory_allocated(config["device"])
+        write_json(output / "memory.json", {"peak_allocated_bytes": peak})
+
+
+def _run_workers(config: dict, source: Path, directory: Path) -> list[dict]:
+    """Fit upright photos to one grid and run each frozen model separately."""
     frame_dir = directory / "frames"
-    resolution = config["resolution"]
-    if config["input_kind"] == "scan":
-        from src.perception.scan_data import acquire_sequence, prepare_frames
-
-        archive, provenance = acquire_sequence(
-            source.name, source.parent,
-            allow_download=config["download_if_missing"],
-        )
-        settings = dict(
-            source=provenance, views=config["views"], resolution=resolution
-        )
-        with artifact(frame_dir, settings) as output:
-            prepare_frames(archive, output, config["views"], resolution)
-        return archive, provenance
-
-    settings = dict(source=str(source), resolution=resolution)
+    settings = dict(source=str(source), resolution=config["resolution"])
     with artifact(frame_dir, settings) as output:
-        scene.prepare_photos(source, output, config["resolution"])
+        depth.prepare_photos(source, output, config["resolution"])
     frames = read_json(frame_dir / "frames.json")
-    return None, {"photos": {f["key"]: f["input_sha256"] for f in frames}}
-
-
-def _run_fresh_inference(
-    config: dict, source: Path, directory: Path
-) -> tuple[Path | None, dict]:
-    """Prepare RGB inputs and run DA3 and SAM in their model environments."""
-    archive, provenance = _prepare_inputs(config, source, directory)
-    if len(read_json(directory / "frames/frames.json")) < 2:
-        raise ValueError(
-            "Multi-view perception requires at least two RGB views"
-        )
+    if len(frames) < 2:
+        raise ValueError("Multi-view perception requires at least two RGB views")
     workers = (
         ("geometry", config["da3_python"]), ("masks", config["sam_python"])
     )
@@ -131,25 +103,7 @@ def _run_fresh_inference(
             [python, "-m", "src.perception.pipeline", stage, str(directory)],
             input=json.dumps(config), text=True, cwd=_ROOT, check=True,
         )
-    return archive, provenance
-
-
-def _read_frames(root: Path) -> tuple[list[dict], list[str]]:
-    """Load frame records and hash each RGB file in capture order."""
-    frames = read_json(root / "frames/frames.json")
-    if len(frames) < 2 or len({f["key"] for f in frames}) != len(frames):
-        raise ValueError("Expected distinct input views of one room")
-    hashes = []
-    for frame in frames:
-        name = frame["image"]
-        if Path(name).name != name or name in (".", ".."):
-            raise ValueError(f"Invalid frame image name {name}")
-        path = root / "frames" / name
-        with Image.open(path) as image:
-            if list(image.size) != frame["size"] or image.mode != "RGB":
-                raise ValueError(f"RGB grid mismatch for {frame['key']}")
-        hashes.append(file_sha256(path))
-    return frames, hashes
+    return frames
 
 
 def _stage_files(root: Path, frames: list[dict]) -> list[Path]:
@@ -165,56 +119,6 @@ def _stage_files(root: Path, frames: list[dict]) -> list[Path]:
             root / "fixed/masks" / f"{view:03}.npz",
         ))
     return paths
-
-
-def _validate_replay(
-    config: dict, source: Path, rgb_hashes: list[str]
-) -> dict:
-    """Validate the RGB inputs and protocol of cached predictions."""
-    geometry = read_json(source / "geometry/manifest.json")["settings"]
-    sam = read_json(source / "fixed/masks/manifest.json")["settings"]
-    frames = read_json(source / "frames/manifest.json")["settings"]
-    resolution = config["resolution"]
-    if frames.get("resolution", resolution) != resolution:
-        raise ValueError("Replay resolution differs from cached inference")
-    seed = config["seed"]
-    if any(stage.get("seed", seed) != seed for stage in (geometry, sam)):
-        raise ValueError("Replay seed differs from cached inference")
-    if not geometry.get("rgb_sha") == sam.get("frames") == rgb_hashes:
-        raise ValueError(
-            "Stage manifests do not bind both predictions to these RGB files"
-        )
-    if (
-        sam.get("tags") != models.normalize(config["fixed_tags"])
-        or sam.get("cutoffs") != [config[key] for key in _CUTOFFS]
-        or geometry.get("depth_conf_percentile")
-        != config["depth_conf_percentile"]
-    ):
-        raise ValueError("Replay protocol differs from cached inference")
-    return geometry
-
-
-def _replay(config: dict, source: Path, directory: Path) -> dict:
-    """Copy cached artifacts and verify their provenance and digests."""
-    frames, hashes = _read_frames(source)
-    geometry = _validate_replay(config, source, hashes)
-    manifest = source / "manifest.json"
-    baseline = {}
-    if manifest.is_file():
-        baseline = read_json(manifest).get("artifact_sha256", {})
-    for path in _stage_files(source, frames):
-        key = path.relative_to(source).as_posix()
-        destination = directory / key
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(path, destination)
-        if key in baseline and file_sha256(destination) != baseline[key]:
-            raise ValueError(f"Artifact digest mismatch for {key}")
-    return dict(
-        cached_root=str(source), stage_frame_hashes_verified=True,
-        cached_geometry_excludes_padding=geometry.get(
-            "exclude_padding", False
-        ),
-    )
 
 
 def _validate_depth(
@@ -318,13 +222,11 @@ def _export(
     config: dict, directory: Path, frames: list[dict]
 ) -> dict[str, int]:
     """Associate lifted observations and publish their nodes and clouds."""
-    from src.taglist import scoring
-
     geometry = _read_geometry(directory, frames)
     mask_dir = directory / "fixed/masks"
     records = read_json(mask_dir / "detections.json")
     masks = _read_masks(mask_dir, frames, records)
-    tracks, failed, voxel_size = scoring.associate(masks, geometry, config)
+    tracks, failed, voxel_size = association.associate(masks, geometry, config)
     nodes, clouds = [], {}
     for number, track in enumerate(tracks):
         node, cloud = _assemble_node(
@@ -368,7 +270,7 @@ def _validate_config(config: dict, scene_id: str) -> None:
         or not 0 < config["mask_threshold"] <= 1
         or not 0 < config["mask_nms_iou"] <= 1
         or config["mask_min_pixels"] < 1
-        or not models.normalize(config["fixed_tags"])
+        or not segmentation.normalize(config["fixed_tags"])
     ):
         raise ValueError("Invalid perception thresholds or prompt vocabulary")
     if config["resolution"] < 28 or config["resolution"] % 14:
@@ -380,17 +282,15 @@ def _write_manifest(
     frames: list[dict], counts: dict[str, int],
 ) -> None:
     """Record the inputs, output digests and protocol of a complete scene."""
-    from src.taglist import scoring
-
     paths = _stage_files(directory, frames)
     paths.extend((directory / "nodes.json", directory / "clouds.npz"))
-    sources = (__file__, scoring.__file__, scene.__file__, models.__file__)
-    replay = config["input_kind"] == "replay"
+    sources = (__file__, association.__file__, depth.__file__, segmentation.__file__)
     write_json(directory / "manifest.json", dict(
-        format_version=1, scene_id=scene_id, input_kind=config["input_kind"],
+        single_view=False,
+        format_version=1, scene_id=scene_id, input_kind="photos",
         source=provenance,
         perception="fixed SAM 3 + joint DA3 + A0 voxel association",
-        upstream="cached predictions" if replay else "fresh inference",
+        upstream="fresh inference",
         protocol={key: config[key] for key in _PROTOCOL_KEYS},
         counts=counts,
         artifact_sha256={
@@ -403,16 +303,15 @@ def _write_manifest(
 def run_scene(config: dict) -> Path:
     """Run perception for one scene and publish its object clouds."""
     config = dict(config)
-    if config["input_kind"] not in {"scan", "photos", "replay"}:
-        raise ValueError("input_kind must be scan, photos, or replay")
+    if config.get("input_kind", "photos") != "photos":
+        raise ValueError("Expected a folder of RGB photos")
     source = Path(config["input_path"]).expanduser().resolve()
     scene_id = config.get("scene_id") or source.name
     _validate_config(config, scene_id)
     for key in ("da3", "sam", "da3_python", "sam_python"):
         config[key] = str(Path(config[key]).expanduser().absolute())
 
-    output_dir = os.environ.get("MVSG_RUN_DIR") or config["output_dir"]
-    base = Path(output_dir).resolve()
+    base = Path(config["output_dir"]).resolve()
     base.mkdir(parents=True, exist_ok=True)
     output = base / scene_id
     if output.exists():
@@ -420,30 +319,14 @@ def run_scene(config: dict) -> Path:
             f"Scene output already exists: {output}. "
             "Select a fresh output directory."
         )
-    archive = (
-        Path(config["sequence_path"]).resolve() if config.get("sequence_path")
-        else None
-    )
     with tempfile.TemporaryDirectory(dir=base, prefix=".cv-") as work:
         staging = Path(work) / "scene"
         staging.mkdir()
-        if config["input_kind"] == "replay":
-            provenance = _replay(config, source, staging)
-        else:
-            capture, provenance = _run_fresh_inference(config, source, staging)
-            archive = capture or archive
-        frames, _ = _read_frames(staging)
+        frames = _run_workers(config, source, staging)
+        provenance = {"photos": {f["key"]: f["input_sha256"] for f in frames}}
         counts = _export(config, staging, frames)
         _write_manifest(staging, config, scene_id, provenance, frames, counts)
         staging.rename(output)
-
-    if config.get("render", True):
-        from src.perception.visualize import render_scene
-
-        render_scene(
-            output, output, output / "visuals",
-            scene_id=scene_id, sequence=archive,
-        )
     return output
 
 
