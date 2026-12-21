@@ -44,23 +44,6 @@ def _read_masks(
     return np.unpackbits(packed, axis=-1, count=width).astype(bool)
 
 
-def _decode_gif(path: Path) -> dict:
-    """Decode every animation frame and return its total display time."""
-    with Image.open(path) as gif:
-        _check(gif.format == "GIF" and gif.is_animated,
-               f"Expected an animation in {path}")
-        frames = gif.n_frames
-        duration = 0
-        for index in range(frames):
-            gif.seek(index)
-            gif.load()
-            delay = gif.info.get("duration", 0)
-            _check(delay > 0, f"Invalid frame duration in {path}, "
-                              f"frame {index}")
-            duration += delay
-        return dict(frames=frames, size=list(gif.size), duration_ms=duration)
-
-
 def _verify_inputs(
     root: Path, manifest: dict, frames: list[dict], detections: list[dict],
     order: list[int],
@@ -241,7 +224,7 @@ def _verify_clouds(
     return points
 
 
-def verify_scene(root: Path, *, visuals: bool = False) -> dict:
+def verify_scene(root: Path) -> dict:
     """Verify cloud points and observation assignments against saved inputs."""
     root = Path(root)
     manifest = _read_json(root / "manifest.json")
@@ -268,26 +251,18 @@ def verify_scene(root: Path, *, visuals: bool = False) -> dict:
     )
     _check(manifest["counts"] == counts,
            "Published scene counts do not match assignments")
-    result = dict(scene=manifest["scene_id"], upstream=manifest["upstream"],
-                  status="verified", **counts)
-    if visuals:
-        names = ["capture-to-cloud.gif"]
-        if nodes:
-            names.append("object-orbit.gif")
-        result["animations"] = {
-            name: _decode_gif(root / "visuals" / name) for name in names
-        }
-    return result
+    return dict(
+        scene=manifest["scene_id"], upstream=manifest["upstream"],
+        status="verified", **counts,
+    )
 
 
 def main() -> None:
     """Print independent verification results for each scene directory."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("scene", nargs="+", type=Path)
-    parser.add_argument("--visuals", action="store_true",
-                        help="Decode every frame of the scene GIFs.")
     args = parser.parse_args()
-    results = [verify_scene(path, visuals=args.visuals) for path in args.scene]
+    results = [verify_scene(path) for path in args.scene]
     print(json.dumps(results, indent=2))
 
 
